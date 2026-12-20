@@ -7,18 +7,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { BADGES, Badge } from '@/components/dashboard/source-badge';
 import { TrendsCard } from '@/components/dashboard/trends-card';
-import { HealthCard } from '@/components/insights/health-card';
-import { NemoMoment, NemoNote } from '@/components/nemo/nemo-fx';
-import type { NemoMood } from '@/components/nemo/nemo';
+import { NemoMoment } from '@/components/nemo/nemo-fx';
 import { GlassCard } from '@/components/setup/setup-ui';
 import { SkyBackground } from '@/components/sky-background';
 import { BottomTabInset } from '@/constants/theme';
 import { useSignedIn } from '@/features/auth/auth-provider';
-import { STATUS, insights, statementSources, type Insight, type Source } from '@/features/finance/insights';
-import { budgetForMonth, formatDay, ledger, monthKey, todayIso } from '@/features/finance/ledger';
-import { formatMoney, parseAmount, summarize } from '@/features/finance/profile';
-import { SETTINGS, nemoChat } from '@/features/finance/routes';
-import { categoryLabel } from '@/features/finance/transactions';
+import { STATUS, statementSources, type Source } from '@/features/finance/insights';
+import { budgetForMonth, monthKey, todayIso } from '@/features/finance/ledger';
+import { formatMoney, summarize } from '@/features/finance/profile';
+import { SETTINGS } from '@/features/finance/routes';
 import { makeStyles, useTheme } from '@/theme/theme';
 
 function greeting() {
@@ -38,10 +35,6 @@ export default function DashboardScreen() {
   const firstName = (profile.name || user.name).split(' ')[0];
 
   const month = budgetForMonth(profile, monthKey(todayIso()));
-  const recent = ledger(profile).slice(0, 5);
-  const goals = profile.savingsGoals.slice(0, 3);
-  const tip = insights(profile, 1)[0];
-  const tipMood: Record<Insight['tone'], NemoMood> = { critical: 'concerned', warning: 'thinking', tip: 'talking', good: 'happy' };
 
   const explainLabels = () =>
     Alert.alert(
@@ -145,101 +138,6 @@ export default function DashboardScreen() {
           ))}
         </Animated.View>
 
-        {/* Nemo: today's most useful observation, and a way in */}
-        <Animated.View entering={FadeInDown.delay(200).duration(500)}>
-          <GlassCard style={styles.nemoCard}>
-            <NemoNote
-              mood={tip ? tipMood[tip.tone] : 'waving'}
-              size={58}
-              text={tip ? `${tip.title}. ${tip.body}` : 'Ask me anything about your money, in English, हिन्दी or Hinglish.'}
-              onPress={() => router.push(nemoChat('new'))}
-            />
-            <View style={styles.nemoActions}>
-              <Pressable
-                onPress={() => router.push(nemoChat('new'))}
-                style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}
-                accessibilityRole="button">
-                <Text style={styles.askText}>💬 Ask Nemo</Text>
-              </Pressable>
-              <Pressable onPress={() => router.push('/insights' as Href)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.link}>All insights ›</Text>
-              </Pressable>
-            </View>
-          </GlassCard>
-        </Animated.View>
-
-        {/* Financial health score */}
-        <Animated.View entering={FadeInDown.delay(220).duration(500)}>
-          <HealthCard profile={profile} compact onPress={() => router.push('/insights' as Href)} />
-        </Animated.View>
-
-        {/* Recent transactions */}
-        <Animated.View entering={FadeInDown.delay(240).duration(500)}>
-          <GlassCard style={styles.section}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Recent transactions</Text>
-              <Pressable onPress={() => router.push('/money?tab=expenses' as Href)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.link}>See all ›</Text>
-              </Pressable>
-            </View>
-            {recent.length === 0 ? (
-              <Text style={styles.muted}>No transactions yet. Add an expense or upload a bank statement.</Text>
-            ) : (
-              recent.map((e, i) => {
-                const info = categoryLabel(e.category);
-                return (
-                  <View key={`${e.source}-${e.id}`} style={[styles.txRow, i > 0 && styles.divider]}>
-                    <Text style={styles.txEmoji}>{info.emoji}</Text>
-                    <View style={styles.flex}>
-                      <Text style={styles.txTitle} numberOfLines={1}>
-                        {e.description}
-                      </Text>
-                      <Text style={styles.txMeta}>
-                        {formatDay(e.date)} · {e.source === 'statement' ? '● From statement' : '✎ Added by you'}
-                      </Text>
-                    </View>
-                    <Text style={styles.txAmount}>−{money(e.amount)}</Text>
-                  </View>
-                );
-              })
-            )}
-          </GlassCard>
-        </Animated.View>
-
-        {/* Savings goals */}
-        <Animated.View entering={FadeInDown.delay(260).duration(500)}>
-          <GlassCard style={styles.section}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Savings goals</Text>
-              <Pressable onPress={() => router.push('/money?tab=goals' as Href)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.link}>{goals.length ? 'Manage ›' : 'Create one ›'}</Text>
-              </Pressable>
-            </View>
-            {goals.length === 0 && <Text style={styles.muted}>Set a target and Nemo will track your progress.</Text>}
-            {goals.map((g) => {
-              const target = parseAmount(g.target);
-              const saved = parseAmount(g.saved);
-              const ratio = target > 0 ? Math.min(saved / target, 1) : 0;
-              return (
-                <View key={g.id} style={styles.goal} accessibilityLabel={`${g.name}: ${money(saved)} of ${money(target)}`}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.txTitle}>
-                      {g.emoji} {g.name}
-                    </Text>
-                    <Text style={styles.goalPct}>{saved >= target ? '✓ Reached' : `${Math.round(ratio * 100)}%`}</Text>
-                  </View>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${ratio * 100}%` }]} />
-                  </View>
-                  <Text style={styles.txMeta}>
-                    {money(saved)} of {money(target)}
-                  </Text>
-                </View>
-              );
-            })}
-          </GlassCard>
-        </Animated.View>
-
         {/* Trends: totals, averages and a monthly chart */}
         <Animated.View entering={FadeInDown.delay(280).duration(500)}>
           <TrendsCard profile={profile} />
@@ -335,21 +233,4 @@ const useStyles = makeStyles((c) => ({
   pressed: { opacity: 0.7 },
   shortcutIcon: { fontSize: 22 },
   shortcutLabel: { color: c.text, fontSize: 12, fontWeight: '600' },
-  flex: { flex: 1 },
-  muted: { color: c.muted, fontSize: 14, lineHeight: 20 },
-  link: { color: c.text, fontSize: 14, fontWeight: '700' },
-  nemoCard: { gap: 12 },
-  nemoActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  askButton: { height: 40, paddingHorizontal: 18, borderRadius: 20, backgroundColor: c.ink, justifyContent: 'center' },
-  askText: { color: c.onInk, fontSize: 14, fontWeight: '700' },
-  section: { gap: 10 },
-  sectionTitle: { color: c.text, fontSize: 17, fontWeight: '700' },
-  txRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.tint(0.1) },
-  txEmoji: { fontSize: 20, width: 28, textAlign: 'center' },
-  txTitle: { color: c.text, fontSize: 15, fontWeight: '500' },
-  txMeta: { color: c.muted, fontSize: 12, marginTop: 2 },
-  txAmount: { color: c.text, fontSize: 15, fontWeight: '600' },
-  goal: { gap: 6 },
-  goalPct: { color: c.text, fontSize: 13, fontWeight: '700' },
 }));
