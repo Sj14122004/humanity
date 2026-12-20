@@ -199,6 +199,10 @@ function detectIntent(q: string, lang: Lang): Intent | undefined {
   return lang === 'en' ? (en ?? local) : (local ?? en);
 }
 
+/** Questions about how much was spent, in English, Hinglish or Hindi. */
+const SPENT_TOTAL =
+  /how much (have i|did i|i've|i have|i) (spent|spend)|total (spent|spending)|kitna (kharch|kharcha|kharchaa|spend)|(kharch|kharcha|kharche) kitn|kitne (paise )?(kharch|kharche)|कितना खर्च|खर्च(ा|े)? कितन/;
+
 /** "I spent 250 on groceries", "maine 500 ka petrol liya", "मैंने 300 खर्च किए". */
 const LOG_EXPENSE =
   /^(i\s+)?(just\s+)?(spent|paid|bought)\b|^(add|log)\s+(an?\s+)?expense|^(maine|mene|aaj|kal)\b.*\b(kharch|diye|diya|liya|li|kharid\w*)\b|^(मैंने|आज|कल).*(खर्च|दिए|लिया|खरीद)/;
@@ -899,11 +903,15 @@ export function respond(
       next,
     );
   }
-  // 3. Follow-ups: "what about transport?", "and last month?", "why?", "aur pichle mahine?"
+  // 3. "How much did I spend?" / "kitna kharcha hua?": the spending total, or one category's.
+  else if (!intent && SPENT_TOTAL.test(q)) {
+    intent = category ? 'category' : 'left';
+  }
+  // 4. Follow-ups: "what about transport?", "and last month?", "why?", "aur pichle mahine?"
   else if (!intent && state.lastIntent && (category || period || MORE.test(q) || /^(what|how) about|^and\b|^aur\b|^और/.test(q))) {
     intent = category && !['top-spending', 'reduce', 'category'].includes(state.lastIntent) ? 'category' : state.lastIntent;
   }
-  // 4. Only a category mentioned.
+  // 5. Only a category mentioned.
   else if (!intent && category) {
     intent = 'category';
   }
